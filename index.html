@@ -1380,7 +1380,8 @@
                 
                 if(titulares.length > 0) {
                     texto += `  ⭐ *Titulares:*\n`;
-                    titulares.forEach(j => txt += `  - ${j}\n`);
+                    // O BUG ESTAVA NA LINHA ABAIXO: era txt += e foi corrigido para texto +=
+                    titulares.forEach(j => texto += `  - ${j}\n`);
                 }
                 if(reservas.length > 0) {
                     texto += `  🔄 *Reservas:*\n`;
