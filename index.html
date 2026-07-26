@@ -243,7 +243,6 @@
                 <span class="menu-text">Dashboard</span>
             </button>
             
-            <!-- NOVO BOTÃO DE NOTIFICAÇÕES AQUI -->
             <button class="menu-btn btn-notificacao" onclick="solicitarPermissaoNotificacao()" id="btnNotificacao">
                 <span class="menu-icon">🔔</span>
                 <span class="menu-text">Ativar Alertas</span>
@@ -663,6 +662,13 @@
         let bancoConectado = false; 
         let primeiraCargaNotificacao = true; // Para evitar apitar todos quando o app abrir
 
+        /* === FUNÇÃO GLOBAL TRADUTORA DE APELIDO (LUPA) === */
+        function obterNomeExibicao(nomeCompleto) {
+            if (!nomeCompleto) return "";
+            let atleta = atletasFC.find(a => a.nome === nomeCompleto);
+            return (atleta && atleta.apelido) ? atleta.apelido : nomeCompleto;
+        }
+
         /* === SISTEMA DE NOTIFICAÇÕES (WEB API + PWA) === */
         
         function solicitarPermissaoNotificacao() {
@@ -687,18 +693,16 @@
             if (!("Notification" in window) || Notification.permission !== "granted") return;
             
             try {
-                // Tenta usar o Service Worker (melhor experiência no Android, gera o card nativo da imagem)
                 navigator.serviceWorker.getRegistration().then(function(reg) {
                     if (reg && reg.showNotification) {
                         reg.showNotification(titulo, {
                             body: corpo,
-                            icon: 'https://via.placeholder.com/150/00d65f/FFFFFF?text=AFC', // Ícone que aparece
+                            icon: 'https://via.placeholder.com/150/00d65f/FFFFFF?text=AFC',
                             badge: 'https://via.placeholder.com/150/00d65f/FFFFFF?text=AFC',
                             vibrate: [200, 100, 200],
-                            tag: 'amigos-fc-presenca' // Agrupa notificações repetidas
+                            tag: 'amigos-fc-presenca'
                         });
                     } else {
-                        // Fallback nativo
                         new Notification(titulo, { body: corpo });
                     }
                 });
@@ -713,8 +717,6 @@
         auth.onAuthStateChanged((user) => {
             if (user) {
                 authUserEmail = user.email;
-                
-                // INICIA O BANCO DE DADOS SOMENTE APÓS CONFIRMAR O LOGIN
                 iniciarConexaoBanco(); 
 
                 if (user.email === "master@amigosfc.com") {
@@ -782,7 +784,6 @@
 
         async function verificarVinculoJogador(email) {
             try {
-                // Vai direto no banco de dados garantir que o jogador existe
                 const snapshot = await db.collection("atletas").where("email", "==", email).get();
                 if (!snapshot.empty) {
                     const atleta = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
@@ -831,7 +832,7 @@
         /* === SISTEMA DE DADOS (FIRESTORE) === */
         
         function iniciarConexaoBanco() {
-            if(bancoConectado) return; // Evita carregar duas vezes
+            if(bancoConectado) return;
             bancoConectado = true;
 
             db.collection("sistema").doc("config").onSnapshot(doc => {
@@ -855,18 +856,15 @@
             db.collection("atletas").onSnapshot(snap => { 
                 let novosAtletas = snap.docs.map(doc => ({id: doc.id, ...doc.data()})).sort((a, b) => a.nome.localeCompare(b.nome)); 
                 
-                // === LÓGICA DO DISPARO DA NOTIFICAÇÃO ===
                 if (!primeiraCargaNotificacao && Notification.permission === "granted") {
                     let meuId = localStorage.getItem('meuJogadorId');
                     novosAtletas.forEach(novo => {
-                        // Não dispara notificação do Jogador "Contra"
                         if (novo.nome.includes("Contra (a favor do")) return;
 
                         let antigo = atletasFC.find(a => a.id === novo.id);
                         if (antigo && antigo.statusPresenca !== novo.statusPresenca) {
                             let nomeExibicao = novo.apelido ? novo.apelido : novo.nome;
                             
-                            // Dispara se não for uma ação que o PRÓPRIO usuário logado fez (evita apitar pra mim mesmo quando clico)
                             if (novo.id !== meuId) {
                                 if (novo.statusPresenca === 'dentro') {
                                     enviarNotificacaoLocal('Amigos FC', `${nomeExibicao} está Dentro da próxima pelada!`);
@@ -880,7 +878,6 @@
                 primeiraCargaNotificacao = false;
                 atletasFC = novosAtletas;
 
-                // Mantém o jogador sempre conectado à sua própria identidade
                 if(authUserEmail && !isMaster && !isJuiz) {
                     let eu = atletasFC.find(a => a.email === authUserEmail);
                     if(eu) {
@@ -1341,7 +1338,7 @@
         function executarSorteio() {
             if(!isMaster) return alert("Faça login com a senha Master para escalar.");
             
-            titularesPartida = { real: [], milan: [] }; // Zera titulares
+            titularesPartida = { real: [], milan: [] };
             
             let presentes = atletasFC.filter(a => a.presente === true && !a.nome.includes("Contra (a favor do")).map(a => a.nome);
             if(presentes.length < 2) return alert("Ao menos 2 jogadores confirmados para o sorteio!");
@@ -1368,6 +1365,7 @@
             alert("Atletas sem time sorteados com sucesso!");
         }
 
+        /* === USO DO TRADUTOR AQUI NO SORTEIO WPP === */
         function compartilharSorteio() {
             if(sorteioEquipasAtuais.real.length === 0 && sorteioEquipasAtuais.milan.length === 0) return alert("Realize o sorteio primeiro!");
             let d = configSistema.dataProximaPartida ? configSistema.dataProximaPartida.split('-').reverse().join('/') : "Data não definida";
@@ -1380,15 +1378,14 @@
                 
                 if(titulares.length > 0) {
                     texto += `  ⭐ *Titulares:*\n`;
-                    // O BUG ESTAVA NA LINHA ABAIXO: era txt += e foi corrigido para texto +=
-                    titulares.forEach(j => texto += `  - ${j}\n`);
+                    titulares.forEach(j => texto += `  - ${obterNomeExibicao(j)}\n`);
                 }
                 if(reservas.length > 0) {
                     texto += `  🔄 *Reservas:*\n`;
-                    reservas.forEach(j => texto += `  - ${j}\n`);
+                    reservas.forEach(j => texto += `  - ${obterNomeExibicao(j)}\n`);
                 }
                 if(titulares.length === 0) { 
-                    jogadores.forEach(j => texto += `  - ${j}\n`);
+                    jogadores.forEach(j => texto += `  - ${obterNomeExibicao(j)}\n`);
                 }
                 return texto;
             };
@@ -1508,6 +1505,7 @@
             db.collection("premiacoes").doc(data).set({ data: data, craque: craque, paredao: paredao, xerifao: xerifao, bolaMurcha: bolaMurcha, timestamp: Date.now() }).then(() => alert("Resenha salva!"));
         }
 
+        /* === USO DO TRADUTOR AQUI NO RESUMO DA PARTIDA WPP === */
         function compartilharJogo() {
             const data = filtroDataGlobal || (document.getElementById('dataJogo') ? document.getElementById('dataJogo').value : "");
             if (!data) return alert("Selecione uma data no histórico primeiro!");
@@ -1523,8 +1521,8 @@
             const escalacaoDoDia = escalacoesFC.find(e => e.data === data);
             if (escalacaoDoDia) {
                 txt += `👥 *JOGADORES EM CAMPO*\n`;
-                txt += `⚪ *Real Madrid:* ${escalacaoDoDia.real.length > 0 ? escalacaoDoDia.real.join(', ') : 'Nenhum'}\n`;
-                txt += `🔴 *Milan:* ${escalacaoDoDia.milan.length > 0 ? escalacaoDoDia.milan.join(', ') : 'Nenhum'}\n\n`;
+                txt += `⚪ *Real Madrid:* ${escalacaoDoDia.real.length > 0 ? escalacaoDoDia.real.map(obterNomeExibicao).join(', ') : 'Nenhum'}\n`;
+                txt += `🔴 *Milan:* ${escalacaoDoDia.milan.length > 0 ? escalacaoDoDia.milan.map(obterNomeExibicao).join(', ') : 'Nenhum'}\n\n`;
             }
 
             const scoutsDia = scoutsFC.filter(s => s.data === data);
@@ -1540,10 +1538,10 @@
                     let amarelos = timeScouts.filter(s => s.acao === 'Amarelo');
                     let vermelhos = timeScouts.filter(s => s.acao === 'Vermelho');
 
-                    if(gols.length > 0) { txtTime += `  ⚽ *Gols:* ${gols.map(g => g.jogador).join(', ')}\n`; }
-                    if(assists.length > 0) { txtTime += `  👟 *Assistências:* ${assists.map(a => a.jogador).join(', ')}\n`; }
-                    if(amarelos.length > 0) { txtTime += `  🟨 *Amarelos:* ${amarelos.map(a => a.jogador).join(', ')}\n`; }
-                    if(vermelhos.length > 0) { txtTime += `  🟥 *Vermelhos:* ${vermelhos.map(v => v.jogador).join(', ')}\n`; }
+                    if(gols.length > 0) { txtTime += `  ⚽ *Gols:* ${gols.map(g => obterNomeExibicao(g.jogador)).join(', ')}\n`; }
+                    if(assists.length > 0) { txtTime += `  👟 *Assistências:* ${assists.map(a => obterNomeExibicao(a.jogador)).join(', ')}\n`; }
+                    if(amarelos.length > 0) { txtTime += `  🟨 *Amarelos:* ${amarelos.map(a => obterNomeExibicao(a.jogador)).join(', ')}\n`; }
+                    if(vermelhos.length > 0) { txtTime += `  🟥 *Vermelhos:* ${vermelhos.map(v => obterNomeExibicao(v.jogador)).join(', ')}\n`; }
                     return txtTime || "  Nenhum evento.\n";
                 };
 
@@ -1560,7 +1558,7 @@
             
             let premioDia = premiacoesFC.find(p => p.data === data);
             if (premioDia) {
-                txt += `🏆 *PREMIAÇÕES (RESENHA)*\n⭐ Craque: ${premioDia.craque}\n🧱 Paredão: ${premioDia.paredao}\n🛡️ Xerifão: ${premioDia.xerifao}\n🎈 Bola Murcha: ${premioDia.bolaMurcha}\n`;
+                txt += `🏆 *PREMIAÇÕES (RESENHA)*\n⭐ Craque: ${obterNomeExibicao(premioDia.craque)}\n🧱 Paredão: ${obterNomeExibicao(premioDia.paredao)}\n🛡️ Xerifão: ${obterNomeExibicao(premioDia.xerifao)}\n🎈 Bola Murcha: ${obterNomeExibicao(premioDia.bolaMurcha)}\n`;
             }
 
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
@@ -1632,6 +1630,7 @@
             });
         }
 
+        /* === USO DO TRADUTOR AQUI NAS ESTATÍSTICAS WPP === */
         function compartilharEstatisticas() {
             let inicio = document.getElementById('dashDataInicio') ? document.getElementById('dashDataInicio').value : '';
             let fim = document.getElementById('dashDataFim') ? document.getElementById('dashDataFim').value : '';
@@ -1662,7 +1661,10 @@
                 const montarLinha = (obj, icone, label) => {
                     let arr = Object.keys(obj).map(k => ({nome: k, val: obj[k]})).sort((a,b) => b.val - a.val);
                     if(arr.length === 0) return "";
-                    let formatado = arr.map(i => i.val > 1 ? `${i.nome} (${i.val})` : i.nome).join(', ');
+                    let formatado = arr.map(i => {
+                        let nomeExib = obterNomeExibicao(i.nome);
+                        return i.val > 1 ? `${nomeExib} (${i.val})` : nomeExib;
+                    }).join(', ');
                     return `  ${icone} *${label}:* ${formatado}\n`;
                 };
 
