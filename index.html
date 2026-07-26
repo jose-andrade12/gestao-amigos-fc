@@ -711,7 +711,6 @@
             }
         }
 
-
         /* === SISTEMA DE LOGIN E AUTENTICAÇÃO === */
         
         auth.onAuthStateChanged((user) => {
@@ -1365,7 +1364,6 @@
             alert("Atletas sem time sorteados com sucesso!");
         }
 
-        /* === USO DO TRADUTOR AQUI NO SORTEIO WPP === */
         function compartilharSorteio() {
             if(sorteioEquipasAtuais.real.length === 0 && sorteioEquipasAtuais.milan.length === 0) return alert("Realize o sorteio primeiro!");
             let d = configSistema.dataProximaPartida ? configSistema.dataProximaPartida.split('-').reverse().join('/') : "Data não definida";
@@ -1412,7 +1410,8 @@
             if(!modoManualAtivo) return;
             let presentes = atletasFC.filter(a => a.presente === true && !a.nome.includes("Contra (a favor do")).map(a => a.nome);
             let disponiveis = presentes.filter(j => !sorteioEquipasAtuais.real.includes(j) && !sorteioEquipasAtuais.milan.includes(j));
-            document.getElementById('listaDisponiveisManual').innerHTML = disponiveis.length === 0 ? `<span style="color:#a9b1d6;">Todos escalados.</span>` : disponiveis.map(j => `<div style="background:#292e42; padding:8px; border-radius:5px; display:flex; align-items:center; gap:10px;"><span style="font-size:14px;">${j}</span><button onclick="alocarManual('${j}', 'real')" style="background:#fff; color:#000; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">⚪ Real</button><button onclick="alocarManual('${j}', 'milan')" style="background:#f7768e; color:#fff; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">🔴 Milan</button></div>`).join('');
+            
+            document.getElementById('listaDisponiveisManual').innerHTML = disponiveis.length === 0 ? `<span style="color:#a9b1d6;">Todos escalados.</span>` : disponiveis.map(j => `<div style="background:#292e42; padding:8px; border-radius:5px; display:flex; align-items:center; gap:10px;"><span style="font-size:14px;">${obterNomeExibicao(j)}</span><button onclick="alocarManual('${j}', 'real')" style="background:#fff; color:#000; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">⚪ Real</button><button onclick="alocarManual('${j}', 'milan')" style="background:#f7768e; color:#fff; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">🔴 Milan</button></div>`).join('');
         }
         
         function alocarManual(jogador, time) { if(!isMaster) return; sorteioEquipasAtuais.real = sorteioEquipasAtuais.real.filter(j => j !== jogador); sorteioEquipasAtuais.milan = sorteioEquipasAtuais.milan.filter(j => j !== jogador); if(time === 'real') sorteioEquipasAtuais.real.push(jogador); if(time === 'milan') sorteioEquipasAtuais.milan.push(jogador); atualizarPainelManual(); renderListasSorteio(); }
@@ -1439,12 +1438,14 @@
 
                 if (titulares.length > 0) {
                     html += `<div style="color:var(--admin-color); font-size:12px; font-weight:bold; margin-top:10px; border-bottom:1px solid #414868; padding-bottom:3px;">⭐ TITULARES (${titulares.length})</div>`;
-                    html += titulares.map(j => `<li style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; padding:4px 0;">${j} <div>${isMaster ? `<button onclick="alternarTitularSorteio('${j}', '${timeId}')" style="background:transparent; border:none; cursor:pointer; font-size:14px;" title="Mover para Banco">👇</button>` : ''} ${modoManualAtivo && isMaster ? `<button onclick="removerDoTimeManual('${j}')" style="background:transparent; color:var(--red-deny); border:none; cursor:pointer;">❌</button>` : ''}</div></li>`).join('');
+                    
+                    html += titulares.map(j => `<li style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; padding:4px 0;">${obterNomeExibicao(j)} <div>${isMaster ? `<button onclick="alternarTitularSorteio('${j}', '${timeId}')" style="background:transparent; border:none; cursor:pointer; font-size:14px;" title="Mover para Banco">👇</button>` : ''} ${modoManualAtivo && isMaster ? `<button onclick="removerDoTimeManual('${j}')" style="background:transparent; color:var(--red-deny); border:none; cursor:pointer;">❌</button>` : ''}</div></li>`).join('');
                 }
 
                 if (reservas.length > 0) {
                     html += `<div style="color:var(--text-muted); font-size:12px; font-weight:bold; margin-top:10px; border-bottom:1px solid #414868; padding-bottom:3px;">🔄 RESERVAS (${reservas.length})</div>`;
-                    html += reservas.map(j => `<li style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; padding:4px 0;">${j} <div>${isMaster ? `<button onclick="alternarTitularSorteio('${j}', '${timeId}')" style="background:transparent; border:none; cursor:pointer; font-size:14px;" title="Promover a Titular">⭐</button>` : ''} ${modoManualAtivo && isMaster ? `<button onclick="removerDoTimeManual('${j}')" style="background:transparent; color:var(--red-deny); border:none; cursor:pointer;">❌</button>` : ''}</div></li>`).join('');
+                    
+                    html += reservas.map(j => `<li style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; padding:4px 0;">${obterNomeExibicao(j)} <div>${isMaster ? `<button onclick="alternarTitularSorteio('${j}', '${timeId}')" style="background:transparent; border:none; cursor:pointer; font-size:14px;" title="Promover a Titular">⭐</button>` : ''} ${modoManualAtivo && isMaster ? `<button onclick="removerDoTimeManual('${j}')" style="background:transparent; color:var(--red-deny); border:none; cursor:pointer;">❌</button>` : ''}</div></li>`).join('');
                 }
                 
                 return html || `<span style="color:#7aa2f7; font-size: 14px;">Aguardando sorteio...</span>`;
@@ -1505,7 +1506,6 @@
             db.collection("premiacoes").doc(data).set({ data: data, craque: craque, paredao: paredao, xerifao: xerifao, bolaMurcha: bolaMurcha, timestamp: Date.now() }).then(() => alert("Resenha salva!"));
         }
 
-        /* === USO DO TRADUTOR AQUI NO RESUMO DA PARTIDA WPP === */
         function compartilharJogo() {
             const data = filtroDataGlobal || (document.getElementById('dataJogo') ? document.getElementById('dataJogo').value : "");
             if (!data) return alert("Selecione uma data no histórico primeiro!");
@@ -1590,7 +1590,7 @@
                 nome: nome, ...stats[nome], total: stats[nome].gols + stats[nome].assists
             })).filter(s => s.total > 0 || s.amarelos > 0 || s.vermelhos > 0).sort((a, b) => b.gols - a.gols || b.assists - a.assists);
 
-            document.getElementById('tabelaArtilharia').innerHTML = arrStats.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:#7aa2f7;">Nenhuma estatística no período.</td></tr>' : arrStats.map(s => `<tr><td>${s.nome}</td><td>${s.gols}</td><td>${s.assists}</td><td>${s.amarelos}</td><td>${s.vermelhos}</td></tr>`).join('');
+            document.getElementById('tabelaArtilharia').innerHTML = arrStats.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:#7aa2f7;">Nenhuma estatística no período.</td></tr>' : arrStats.map(s => `<tr><td>${obterNomeExibicao(s.nome)}</td><td>${s.gols}</td><td>${s.assists}</td><td>${s.amarelos}</td><td>${s.vermelhos}</td></tr>`).join('');
             atualizarGrafico(); 
         }
 
@@ -1621,7 +1621,7 @@
                 let acaoFiltro = metrica === 'gols' ? 'Gol' : metrica === 'assists' ? 'Assistência' : metrica === 'amarelos' ? 'Amarelo' : 'Vermelho';
                 scoutsFiltradosParaDash.forEach(s => { if(s.acao === acaoFiltro) { stats[s.jogador] = (stats[s.jogador] || 0) + 1; } });
                 let arr = Object.keys(stats).map(k => ({nome: k, val: stats[k]})).sort((a,b)=>b.val - a.val).slice(0,5); 
-                labels = arr.map(i => i.nome); dados = arr.map(i => i.val);
+                labels = arr.map(i => obterNomeExibicao(i.nome)); dados = arr.map(i => i.val);
                 cores = ['#0db9d7', '#bb9af7', '#00d65f', '#e0af68', '#f7768e'];
             }
             chartInstancia = new Chart(ctx, {
@@ -1630,7 +1630,6 @@
             });
         }
 
-        /* === USO DO TRADUTOR AQUI NAS ESTATÍSTICAS WPP === */
         function compartilharEstatisticas() {
             let inicio = document.getElementById('dashDataInicio') ? document.getElementById('dashDataInicio').value : '';
             let fim = document.getElementById('dashDataFim') ? document.getElementById('dashDataFim').value : '';
@@ -1692,7 +1691,7 @@
             if(document.getElementById('listaAtletas')){
                 document.getElementById('listaAtletas').innerHTML = atletasFC.map(a => `<tr><td>${a.nome}</td><td>${a.posicao}</td><td>${a.grupo || '-'}</td><td class="req-master-cell"><button class="btn-sm" style="background:var(--admin-color); color:#000;" onclick="editarAtleta('${a.id}')">✏️</button><button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="excluirDoc('atletas','${a.id}')">🗑️</button></td></tr>`).join('');
             }
-            document.querySelectorAll('.select-jogadores').forEach(sel => { const val = sel.value; sel.innerHTML = atletasFC.map(a => `<option value="${a.nome}">${a.nome}</option>`).join(''); if(val) sel.value = val; });
+            document.querySelectorAll('.select-jogadores').forEach(sel => { const val = sel.value; sel.innerHTML = atletasFC.map(a => `<option value="${a.nome}">${obterNomeExibicao(a.nome)}</option>`).join(''); if(val) sel.value = val; });
 
             const datasUnicas = [...new Set(scoutsFC.map(s => s.data))].sort((a,b) => b.localeCompare(a));
             const selectPartida = document.getElementById('selectPartidaAnterior');
@@ -1706,8 +1705,8 @@
             const escalacaoDoDia = escalacoesFC.find(e => e.data === data);
             if(document.getElementById('historicoEscalacaoReal') && document.getElementById('historicoEscalacaoMilan')) {
                 if(escalacaoDoDia) {
-                    document.getElementById('historicoEscalacaoReal').innerHTML = escalacaoDoDia.real.map(j => `<li>${j}</li>`).join('');
-                    document.getElementById('historicoEscalacaoMilan').innerHTML = escalacaoDoDia.milan.map(j => `<li>${j}</li>`).join('');
+                    document.getElementById('historicoEscalacaoReal').innerHTML = escalacaoDoDia.real.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('');
+                    document.getElementById('historicoEscalacaoMilan').innerHTML = escalacaoDoDia.milan.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('');
                 } else {
                     document.getElementById('historicoEscalacaoReal').innerHTML = `<li><small>Nenhuma escalação salva neste dia.</small></li>`;
                     document.getElementById('historicoEscalacaoMilan').innerHTML = `<li><small>Nenhuma escalação salva neste dia.</small></li>`;
@@ -1727,7 +1726,7 @@
             const logsHTML = scoutsDia.length === 0 ? `<div style="padding: 15px; text-align: center; color: #a9b1d6;">Nenhum evento registrado.</div>` : scoutsDia.slice().reverse().map(s => {
                 let icone = s.acao === 'Gol' ? '⚽' : s.acao === 'Assistência' ? '👟' : s.acao === 'Amarelo' ? '🟨' : '🟥';
                 let adminBtns = `<div class="req-master-flex" style="display: ${isMaster ? 'flex' : 'none'}; gap: 10px;"><button onclick="excluirDoc('scouts','${s.id}')" style="background:none; border:none; cursor:pointer;">❌</button></div>`;
-                return `<div class="log-item"><div style="font-size:20px; margin-right:15px; width:30px; text-align:center;">${icone}</div><div style="flex:1"><b>${s.jogador}</b><br><small style="color:#7aa2f7">${s.time}</small></div>${adminBtns}</div>`;
+                return `<div class="log-item"><div style="font-size:20px; margin-right:15px; width:30px; text-align:center;">${icone}</div><div style="flex:1"><b>${obterNomeExibicao(s.jogador)}</b><br><small style="color:#7aa2f7">${s.time}</small></div>${adminBtns}</div>`;
             }).join('');
 
             if(document.getElementById('logPartida')) document.getElementById('logPartida').innerHTML = logsHTML;
