@@ -579,6 +579,28 @@
                 <div style="position: relative; height: 300px; width: 100%;"><canvas id="meuGrafico"></canvas></div>
             </div>
             
+            <h3 style="margin-top: 30px; border: none; color: var(--cyan);">🏆 Desempenho dos Times</h3>
+            <div class="table-responsive" style="margin-bottom: 30px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th title="Jogos">J</th>
+                            <th title="Vitórias">V</th>
+                            <th title="Empates">E</th>
+                            <th title="Derrotas">D</th>
+                            <th title="Gols Pró">GP</th>
+                            <th title="Gols Contra">GC</th>
+                            <th title="Saldo de Gols">SG</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaDesempenhoTimes">
+                        <!-- Preenchido via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 10px; border: none; color: var(--cyan);">👥 Desempenho Individual</h3>
             <div class="table-responsive">
                 <table>
                     <thead><tr><th>Jogador</th><th>Golos ⚽</th><th>Assists 👟</th><th>🟨</th><th>🟥</th></tr></thead>
@@ -1577,7 +1599,10 @@
 
         function atualizarDashboard() {
             if(!document.getElementById('tabelaArtilharia')) return;
-            let stats = {}; let scoutsFiltradosParaDash = getScoutsFiltrados();
+            let stats = {}; 
+            let scoutsFiltradosParaDash = getScoutsFiltrados();
+            
+            // --- 1. LÓGICA DE JOGADORES ---
             atletasFC.forEach(a => { stats[a.nome] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 }; });
             scoutsFiltradosParaDash.forEach(s => {
                 if(!stats[s.jogador]) stats[s.jogador] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 };
@@ -1591,6 +1616,55 @@
             })).filter(s => s.total > 0 || s.amarelos > 0 || s.vermelhos > 0).sort((a, b) => b.gols - a.gols || b.assists - a.assists);
 
             document.getElementById('tabelaArtilharia').innerHTML = arrStats.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:#7aa2f7;">Nenhuma estatística no período.</td></tr>' : arrStats.map(s => `<tr><td>${obterNomeExibicao(s.nome)}</td><td>${s.gols}</td><td>${s.assists}</td><td>${s.amarelos}</td><td>${s.vermelhos}</td></tr>`).join('');
+            
+            // --- 2. NOVA LÓGICA DE TIMES ---
+            if(document.getElementById('tabelaDesempenhoTimes')) {
+                let dataInicio = document.getElementById('dashDataInicio') ? document.getElementById('dashDataInicio').value : '';
+                let dataFim = document.getElementById('dashDataFim') ? document.getElementById('dashDataFim').value : '';
+                
+                // Pega datas únicas dos scouts e das escalações para saber quantos jogos exatos ocorreram no período
+                let datasValidas = new Set();
+                scoutsFiltradosParaDash.forEach(s => datasValidas.add(s.data));
+                escalacoesFC.forEach(e => {
+                    let incluir = true;
+                    if (dataInicio && e.data < dataInicio) incluir = false;
+                    if (dataFim && e.data > dataFim) incluir = false;
+                    if (incluir) datasValidas.add(e.data);
+                });
+
+                let statsTimes = {
+                    real: { nome: '⚪ Real Madrid', j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, sg: 0 },
+                    milan: { nome: '🔴 Milan', j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, sg: 0 }
+                };
+
+                datasValidas.forEach(dataJogo => {
+                    let golsReal = scoutsFiltradosParaDash.filter(s => s.data === dataJogo && s.time === 'Real Madrid' && s.acao === 'Gol').length;
+                    let golsMilan = scoutsFiltradosParaDash.filter(s => s.data === dataJogo && s.time === 'Milan' && s.acao === 'Gol').length;
+                    
+                    statsTimes.real.j++; statsTimes.milan.j++;
+                    statsTimes.real.gp += golsReal; statsTimes.real.gc += golsMilan;
+                    statsTimes.milan.gp += golsMilan; statsTimes.milan.gc += golsReal;
+
+                    if (golsReal > golsMilan) { statsTimes.real.v++; statsTimes.milan.d++; } 
+                    else if (golsMilan > golsReal) { statsTimes.milan.v++; statsTimes.real.d++; } 
+                    else { statsTimes.real.e++; statsTimes.milan.e++; }
+                });
+
+                statsTimes.real.sg = statsTimes.real.gp - statsTimes.real.gc;
+                statsTimes.milan.sg = statsTimes.milan.gp - statsTimes.milan.gc;
+
+                let arrTimes = [statsTimes.real, statsTimes.milan].sort((a, b) => b.v - a.v || b.sg - a.sg || b.gp - a.gp);
+
+                document.getElementById('tabelaDesempenhoTimes').innerHTML = arrTimes[0].j === 0 ? 
+                    '<tr><td colspan="8" style="text-align:center; color:#7aa2f7;">Nenhum jogo no período.</td></tr>' : 
+                    arrTimes.map(t => `<tr>
+                        <td style="font-weight:bold;">${t.nome}</td>
+                        <td>${t.j}</td><td>${t.v}</td><td>${t.e}</td><td>${t.d}</td>
+                        <td>${t.gp}</td><td>${t.gc}</td>
+                        <td style="color:${t.sg > 0 ? 'var(--green-timer)' : t.sg < 0 ? 'var(--red-deny)' : 'var(--text-main)'}; font-weight:bold;">${t.sg > 0 ? '+'+t.sg : t.sg}</td>
+                    </tr>`).join('');
+            }
+
             atualizarGrafico(); 
         }
 
@@ -1644,7 +1718,32 @@
                 txt += `📅 Período: Todo o Histórico\n\n`;
             }
 
-            txt += `📜 *SÚMULA GERAL (AGREGADA)*\n`;
+            // --- INÍCIO CÁLCULO DE TIMES PARA O WHATSAPP ---
+            let datasValidas = new Set();
+            scoutsFiltradosParaDash.forEach(s => datasValidas.add(s.data));
+            escalacoesFC.forEach(e => {
+                let incluir = true;
+                if (inicio && e.data < inicio) incluir = false;
+                if (fim && e.data > fim) incluir = false;
+                if (incluir) datasValidas.add(e.data);
+            });
+
+            let jR=0, vR=0, eR=0, dR=0, gpR=0, gcR=0;
+            let jM=0, vM=0, eM=0, dM=0, gpM=0, gcM=0;
+
+            datasValidas.forEach(d => {
+                let gR = scoutsFiltradosParaDash.filter(s => s.data === d && s.time === 'Real Madrid' && s.acao === 'Gol').length;
+                let gM = scoutsFiltradosParaDash.filter(s => s.data === d && s.time === 'Milan' && s.acao === 'Gol').length;
+                jR++; jM++; gpR+=gR; gcR+=gM; gpM+=gM; gcM+=gR;
+                if(gR>gM){ vR++; dM++; } else if(gM>gR){ vM++; dR++; } else { eR++; eM++; }
+            });
+
+            txt += `🏆 *DESEMPENHO DOS TIMES*\n`;
+            txt += `⚪ *Real Madrid:*\n  J: ${jR} | V: ${vR} | E: ${eR} | D: ${dR} | SG: ${gpR-gcR > 0 ? '+'+(gpR-gcR) : gpR-gcR}\n`;
+            txt += `🔴 *Milan:*\n  J: ${jM} | V: ${vM} | E: ${eM} | D: ${dM} | SG: ${gpM-gcM > 0 ? '+'+(gpM-gcM) : gpM-gcM}\n\n`;
+            // --- FIM CÁLCULO DE TIMES PARA O WHATSAPP ---
+
+            txt += `📜 *DESTAQUES DO ELENCO*\n`;
 
             const formatarEventosDashboard = (timeScouts) => {
                 let txtTime = "";
