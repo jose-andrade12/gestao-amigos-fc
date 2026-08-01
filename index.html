@@ -391,7 +391,7 @@
                 <h3 style="margin-top: 40px;">Elenco Geral Cadastrado (A-Z)</h3>
                 <div class="table-responsive">
                     <table>
-                        <thead><tr><th>Nome</th><th>Posição</th><th>Grupo</th><th class="req-master-cell">Ações</th></tr></thead>
+                        <thead><tr><th>Nome</th><th>Posição</th><th>Status</th><th class="req-master-cell">Ações Admin</th></tr></thead>
                         <tbody id="listaAtletas"></tbody>
                     </table>
                 </div>
@@ -733,6 +733,24 @@
             }
         }
 
+        /* === NOVAS FUNÇÕES DE ADMINISTRAÇÃO === */
+        function aprovarJogador(id) {
+            if(!isMaster) return;
+            db.collection("atletas").doc(id).update({ statusCadastro: 'aprovado' }).then(() => {
+                alert("Jogador aprovado e liberado para usar o app!");
+            });
+        }
+
+        function toggleAdmin(id, statusAtual) {
+            if(!isMaster) return;
+            let acao = statusAtual ? 'REMOVER' : 'CONCEDER';
+            if(confirm(`Deseja ${acao} acesso total de Administrador (Master) para este jogador?`)) {
+                db.collection("atletas").doc(id).update({ isAdmin: !statusAtual }).then(() => {
+                    alert(`Privilégios atualizados com sucesso!`);
+                });
+            }
+        }
+
         /* === SISTEMA DE LOGIN E AUTENTICAÇÃO === */
         
         auth.onAuthStateChanged((user) => {
@@ -899,11 +917,30 @@
                 primeiraCargaNotificacao = false;
                 atletasFC = novosAtletas;
 
-                if(authUserEmail && !isMaster && !isJuiz) {
+                if(authUserEmail) {
                     let eu = atletasFC.find(a => a.email === authUserEmail);
                     if(eu) {
                         localStorage.setItem('meuJogadorId', eu.id);
                         preencherFormularioPerfil(eu);
+                        
+                        // Verifica se o usuário recebeu Master dinamicamente
+                        if (eu.isAdmin) {
+                            isMaster = true; isJuiz = true; isAmigos = true;
+                            document.body.classList.add('is-master', 'is-juiz', 'is-amigos');
+                            document.getElementById('btnLogin').innerHTML = `<span class="menu-icon">🔓</span><span class="menu-text">Sair (Master)</span>`;
+                        }
+
+                        // Verifica se está pendente e mostra aviso
+                        const msgBloqueio = document.getElementById('msgBloqueioCadastro');
+                        if (eu.statusCadastro === 'pendente') {
+                            msgBloqueio.style.display = 'block';
+                            msgBloqueio.style.background = 'rgba(247, 118, 142, 0.1)';
+                            msgBloqueio.style.borderColor = 'var(--red-deny)';
+                            msgBloqueio.style.color = 'var(--text-main)';
+                            msgBloqueio.innerHTML = '⏳ <b>Atenção:</b> Seu cadastro está em análise pelo Administrador. Peça para ele aprovar para liberar seu acesso!';
+                        } else if (!isMaster && !isJuiz) {
+                            msgBloqueio.style.display = 'none'; // Some com o aviso se já foi aprovado
+                        }
                     }
                 }
 
@@ -1076,12 +1113,16 @@
                 dados.tsOrdenacao = null;
                 dados.titular = false;
                 dados.timestampCriacao = Date.now();
+                
+                // Controle de aprovação e admin
+                dados.isAdmin = false;
+                dados.statusCadastro = isMaster ? 'aprovado' : 'pendente'; 
 
                 db.collection("atletas").add(dados).then((docRef)=>{
                     alert("Cadastro realizado com sucesso!");
                     if(!isMaster) {
                         localStorage.setItem('meuJogadorId', docRef.id);
-                        alert("Seu e-mail foi vinculado com sucesso à presença do jogo.");
+                        alert("Seu cadastro foi recebido! Aguarde o Administrador aprovar seu perfil para liberar sua presença no jogo.");
                     } else {
                         limparFormularioPerfil();
                     }
@@ -1293,6 +1334,13 @@
 
         function marcarPresenca(id, novoStatus) {
             if (isListaBloqueadaPorHorario() && !isMaster && !isJuiz) return alert("A lista encerrou às 07:00 da manhã!");
+            
+            // Bloqueia não aprovados
+            let atleta = atletasFC.find(a => a.id === id);
+            if(atleta && atleta.statusCadastro === 'pendente' && !isMaster) {
+                return alert("⚠️ Seu cadastro ainda está em análise! Peça ao administrador para aprovar seu perfil antes de marcar presença.");
+            }
+
             let meuId = localStorage.getItem('meuJogadorId');
             if (novoStatus === 'dentro' || novoStatus === 'fora') { 
                 if (!isMaster && !isJuiz && meuId !== id) return alert("Apenas marque a sua própria presença.");
@@ -1788,8 +1836,30 @@
 
         function refreshTelas() {
             if(document.getElementById('listaAtletas')){
-                document.getElementById('listaAtletas').innerHTML = atletasFC.map(a => `<tr><td>${a.nome}</td><td>${a.posicao}</td><td>${a.grupo || '-'}</td><td class="req-master-cell"><button class="btn-sm" style="background:var(--admin-color); color:#000;" onclick="editarAtleta('${a.id}')">✏️</button><button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="excluirDoc('atletas','${a.id}')">🗑️</button></td></tr>`).join('');
+                document.getElementById('listaAtletas').innerHTML = atletasFC.map(a => {
+                    let isPendente = a.statusCadastro === 'pendente';
+                    let isAdmin = !!a.isAdmin;
+                    let btnStatus = isPendente 
+                        ? `<button class="btn-sm" style="background:var(--green-timer); color:#000; padding:6px 10px;" onclick="aprovarJogador('${a.id}')">✅ Aprovar</button>` 
+                        : `<span style="color:var(--text-muted); font-size:12px;">Ativo</span>`;
+                    
+                    let btnAdmin = isAdmin 
+                        ? `<button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="toggleAdmin('${a.id}', true)">Remover Master</button>`
+                        : `<button class="btn-sm" style="background:var(--cyan); color:#000;" onclick="toggleAdmin('${a.id}', false)">Virar Master</button>`;
+
+                    return `<tr style="${isPendente ? 'background: rgba(247, 118, 142, 0.1);' : ''}">
+                        <td>${a.nome} ${isAdmin ? '👑' : ''}</td>
+                        <td>${a.posicao}</td>
+                        <td>${btnStatus}</td>
+                        <td class="req-master-cell flex-row" style="gap:5px;">
+                            ${btnAdmin}
+                            <button class="btn-sm" style="background:var(--admin-color); color:#000;" onclick="editarAtleta('${a.id}')">✏️</button>
+                            <button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="excluirDoc('atletas','${a.id}')">🗑️</button>
+                        </td>
+                    </tr>`;
+                }).join('');
             }
+
             document.querySelectorAll('.select-jogadores').forEach(sel => { const val = sel.value; sel.innerHTML = atletasFC.map(a => `<option value="${a.nome}">${obterNomeExibicao(a.nome)}</option>`).join(''); if(val) sel.value = val; });
 
             const datasUnicas = [...new Set(scoutsFC.map(s => s.data))].sort((a,b) => b.localeCompare(a));
