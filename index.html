@@ -564,11 +564,13 @@
             <div id="historicoEscalacaoContainer" style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 25px;">
                 <div style="flex: 1; min-width: 140px; background: #16161e; padding: 15px; border-radius: 8px; border-left: 4px solid #ffffff;">
                     <h4 style="margin-top:0; color: #ffffff; font-size: 16px;">⚪ Real Madrid</h4>
-                    <ul id="historicoEscalacaoReal" style="padding-left: 20px; color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></ul>
+                    <!-- DIV SUBSTITUIDA AQUI PARA O TITULAR/RESERVA -->
+                    <div id="historicoEscalacaoReal" style="color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></div>
                 </div>
                 <div style="flex: 1; min-width: 140px; background: #16161e; padding: 15px; border-radius: 8px; border-left: 4px solid #f7768e;">
                     <h4 style="margin-top:0; color: #f7768e; font-size: 16px;">🔴 Milan</h4>
-                    <ul id="historicoEscalacaoMilan" style="padding-left: 20px; color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></ul>
+                    <!-- DIV SUBSTITUIDA AQUI PARA O TITULAR/RESERVA -->
+                    <div id="historicoEscalacaoMilan" style="color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></div>
                 </div>
             </div>
 
@@ -767,7 +769,7 @@
         // ==========================================
         // Este e-mail terá acesso SUPREMO ao aplicativo: 
         // aprovar novatos e promover/rebaixar outros administradores.
-        const EMAIL_MASTER_PRINCIPAL = "meu.email@gmail.com";
+        const EMAIL_MASTER_PRINCIPAL = "seu.email.do.google@gmail.com";
         // ==========================================
 
         const firebaseConfig = {
@@ -827,12 +829,10 @@
             let eu = atletasFC.find(a => a.id === meuId);
             if(eu) {
                 let statusAtual = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
-                // Se clicar na mesma opção que já está marcada, desmarca voltando para Dúvida
                 if(statusAtual === novoStatus) novoStatus = 'duvida'; 
             }
             marcarPresenca(meuId, novoStatus);
             
-            // Fecha o menu após escolher
             if(document.getElementById('fabWrapper').classList.contains('open')) {
                 toggleFabMenu();
             }
@@ -852,10 +852,8 @@
                 wrapper.style.display = 'none'; return;
             }
 
-            // Exibe o wrapper principal
             wrapper.style.display = 'flex';
             
-            // Lógica visual: Adiciona uma bordinha branca sutil na opção que o usuário já escolheu
             let status = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
             const btnVou = wrapper.querySelector('.fab-vou');
             const btnNaoVou = wrapper.querySelector('.fab-naovou');
@@ -1323,7 +1321,15 @@
         function salvarEscalacaoHistorico() {
             if(!isMaster) return alert("Apenas Master."); let dataAgendamento = document.getElementById('dataAgendamento').value;
             if(!dataAgendamento) return alert("Defina a data do agendamento primeiro."); if(sorteioEquipasAtuais.real.length === 0 && sorteioEquipasAtuais.milan.length === 0) return alert("Faça o sorteio primeiro!");
-            db.collection("escalacoes").doc(dataAgendamento).set({ data: dataAgendamento, real: sorteioEquipasAtuais.real, milan: sorteioEquipasAtuais.milan, timestamp: Date.now() }).then(() => alert("Escalação salva no histórico com sucesso!"));
+            
+            db.collection("escalacoes").doc(dataAgendamento).set({ 
+                data: dataAgendamento, 
+                real: sorteioEquipasAtuais.real, 
+                milan: sorteioEquipasAtuais.milan, 
+                titularesReal: titularesPartida.real,
+                titularesMilan: titularesPartida.milan,
+                timestamp: Date.now() 
+            }).then(() => alert("Escalação salva no histórico com sucesso!"));
         }
 
         function toggleModoManual() { if(!isMaster) return alert("Faça login Master para escalar."); modoManualAtivo = !modoManualAtivo; document.getElementById('painelManual').style.display = modoManualAtivo ? 'block' : 'none'; atualizarPainelManual(); renderListasSorteio(); }
@@ -1397,8 +1403,27 @@
             if (!data) return alert("Selecione uma data no histórico primeiro!");
             let dFormatada = data.split('-').reverse().join('/'); const golsR = document.getElementById('placarReal').innerText; const golsM = document.getElementById('placarMilan').innerText;
             let txt = `⚽ *RESUMO DA PARTIDA - AMIGOS FC* ⚽\n📅 Data: ${dFormatada}\n\n`; txt += `*PLACAR*\n⚪ REAL MADRID  ${golsR} x ${golsM}  MILAN 🔴\n\n`;
+            
             const escalacaoDoDia = escalacoesFC.find(e => e.data === data);
-            if (escalacaoDoDia) { txt += `👥 *JOGADORES EM CAMPO*\n`; txt += `⚪ *Real Madrid:* ${escalacaoDoDia.real.length > 0 ? escalacaoDoDia.real.map(obterNomeExibicao).join(', ') : 'Nenhum'}\n`; txt += `🔴 *Milan:* ${escalacaoDoDia.milan.length > 0 ? escalacaoDoDia.milan.map(obterNomeExibicao).join(', ') : 'Nenhum'}\n\n`; }
+            if (escalacaoDoDia) { 
+                const formatarTimeHstWpp = (jogadores, titularesList = []) => {
+                    if (titularesList && titularesList.length > 0) {
+                        let titulares = jogadores.filter(j => titularesList.includes(j));
+                        let reservas = jogadores.filter(j => !titularesList.includes(j));
+                        let txtTime = '';
+                        if (titulares.length > 0) txtTime += `  ⭐ Titulares: ${titulares.map(obterNomeExibicao).join(', ')}\n`;
+                        if (reservas.length > 0) txtTime += `  🔄 Reservas: ${reservas.map(obterNomeExibicao).join(', ')}\n`;
+                        return txtTime;
+                    } else {
+                        return `  ${jogadores.map(obterNomeExibicao).join(', ')}\n`;
+                    }
+                };
+
+                txt += `👥 *JOGADORES EM CAMPO*\n`; 
+                txt += `⚪ *Real Madrid:*\n${escalacaoDoDia.real.length > 0 ? formatarTimeHstWpp(escalacaoDoDia.real, escalacaoDoDia.titularesReal) : '  Nenhum\n'}`; 
+                txt += `🔴 *Milan:*\n${escalacaoDoDia.milan.length > 0 ? formatarTimeHstWpp(escalacaoDoDia.milan, escalacaoDoDia.titularesMilan) : '  Nenhum\n'}\n`; 
+            }
+            
             const scoutsDia = scoutsFC.filter(s => s.data === data); txt += `📜 *SÚMULA GERAL*\n`;
             
             if (scoutsDia.length === 0) { txt += "Nenhum evento registrado nesta partida.\n\n"; } else {
@@ -1553,11 +1578,33 @@
             const data = filtroDataGlobal || (document.getElementById('dataJogo') ? document.getElementById('dataJogo').value : "");
             
             const escalacaoDoDia = escalacoesFC.find(e => e.data === data);
+            
             if(document.getElementById('historicoEscalacaoReal') && document.getElementById('historicoEscalacaoMilan')) {
+                const gerarListaHistorico = (jogadores, titularesList = []) => {
+                    if (titularesList && titularesList.length > 0) {
+                        let titulares = jogadores.filter(j => titularesList.includes(j));
+                        let reservas = jogadores.filter(j => !titularesList.includes(j));
+                        let html = '';
+                        if (titulares.length > 0) {
+                            html += `<div style="color:var(--admin-color); font-size:12px; font-weight:bold; margin-top:5px;">⭐ TITULARES</div>`;
+                            html += `<ul style="padding-left:20px; margin-top:2px; margin-bottom:10px;">` + titulares.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('') + `</ul>`;
+                        }
+                        if (reservas.length > 0) {
+                            html += `<div style="color:var(--text-muted); font-size:12px; font-weight:bold; margin-top:5px;">🔄 RESERVAS</div>`;
+                            html += `<ul style="padding-left:20px; margin-top:2px; margin-bottom:10px;">` + reservas.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('') + `</ul>`;
+                        }
+                        return html;
+                    } else {
+                        return `<ul style="padding-left:20px; margin-top:5px;">` + jogadores.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('') + `</ul>`;
+                    }
+                };
+
                 if(escalacaoDoDia) {
-                    document.getElementById('historicoEscalacaoReal').innerHTML = escalacaoDoDia.real.map(j => `<li>${obterNomeExibicao(j)}</li>`).join(''); document.getElementById('historicoEscalacaoMilan').innerHTML = escalacaoDoDia.milan.map(j => `<li>${obterNomeExibicao(j)}</li>`).join('');
+                    document.getElementById('historicoEscalacaoReal').innerHTML = gerarListaHistorico(escalacaoDoDia.real, escalacaoDoDia.titularesReal);
+                    document.getElementById('historicoEscalacaoMilan').innerHTML = gerarListaHistorico(escalacaoDoDia.milan, escalacaoDoDia.titularesMilan);
                 } else {
-                    document.getElementById('historicoEscalacaoReal').innerHTML = `<li><small>Nenhuma escalação salva neste dia.</small></li>`; document.getElementById('historicoEscalacaoMilan').innerHTML = `<li><small>Nenhuma escalação salva neste dia.</small></li>`;
+                    document.getElementById('historicoEscalacaoReal').innerHTML = `<ul style="padding-left:20px;"><li><small>Nenhuma escalação salva neste dia.</small></li></ul>`; 
+                    document.getElementById('historicoEscalacaoMilan').innerHTML = `<ul style="padding-left:20px;"><li><small>Nenhuma escalação salva neste dia.</small></li></ul>`;
                 }
             }
 
