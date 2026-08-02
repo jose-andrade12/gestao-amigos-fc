@@ -169,33 +169,82 @@
         .log-item { display: flex; align-items: center; padding: 10px 15px; border-bottom: 1px solid #292e42; }
         .log-item:last-child { border-bottom: none; }
         
-        /* BOTÕES FLUTUANTES (VOU / NÃO VOU) */
-        .fab-container {
+        /* === BOTÃO FLUTUANTE EXPANSÍVEL (SPEED DIAL) === */
+        .fab-wrapper {
             position: fixed;
             bottom: 30px;
             right: 30px;
             display: flex;
-            gap: 15px;
+            flex-direction: column;
+            align-items: flex-end;
             z-index: 1000;
         }
-        .fab-btn {
-            width: 60px;
-            height: 60px;
+        
+        .fab-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 15px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+        }
+        
+        .fab-wrapper.open .fab-menu {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        
+        .fab-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+        
+        .fab-label {
+            color: white;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            letter-spacing: 0.5px;
+        }
+        
+        .fab-btn-small {
+            width: 55px;
+            height: 55px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 28px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-            cursor: pointer;
+            font-size: 24px;
             border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
             transition: 0.2s;
         }
-        .fab-btn:hover { transform: scale(1.1); }
-        .fab-vou { background-color: var(--green-timer); color: #000; }
+        .fab-btn-small:hover { transform: scale(1.1); }
+        .fab-vou { background-color: var(--cyan); color: #fff; } 
         .fab-naovou { background-color: var(--red-deny); color: #fff; }
-        .fab-btn.active { border: 3px solid #fff; box-shadow: 0 0 15px rgba(255,255,255,0.5); transform: scale(1.1); }
-        .fab-btn.inactive { opacity: 0.4; filter: grayscale(100%); transform: scale(0.9); }
+        
+        .fab-main {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background-color: #4b8bc6; /* Azul do aplicativo referência */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.5);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .fab-main:hover { transform: scale(1.05); }
 
         @media (max-width: 768px) {
             body { flex-direction: column; height: 100vh; overflow: hidden; } 
@@ -227,8 +276,7 @@
             .painel-juiz-acoes { flex-direction: column; gap: 15px; }
             .grid-sorteio { flex-direction: column; gap: 15px; }
             
-            .fab-container { bottom: 20px; right: 20px; gap: 10px; }
-            .fab-btn { width: 50px; height: 50px; font-size: 22px; }
+            .fab-wrapper { bottom: 20px; right: 20px; }
         }
     </style>
 </head>
@@ -642,10 +690,29 @@
 
     </div>
 
-    <!-- BOTÕES FLUTUANTES DE PRESENÇA (FAB) -->
-    <div id="fabContainer" class="fab-container" style="display: none;">
-        <button class="fab-btn fab-vou" onclick="acaoFABPresenca('dentro')" title="Vou na Pelada">👍</button>
-        <button class="fab-btn fab-naovou" onclick="acaoFABPresenca('fora')" title="Não Vou na Pelada">👎</button>
+    <!-- === NOVO BOTÃO FLUTUANTE EXPANSÍVEL (SPEED DIAL) === -->
+    <div id="fabWrapper" class="fab-wrapper" style="display: none;">
+        <div id="fabMenu" class="fab-menu">
+            <div class="fab-item">
+                <span class="fab-label" style="background-color: var(--cyan);">Dentro</span>
+                <button class="fab-btn-small fab-vou" onclick="acaoFABPresenca('dentro')" title="Vou na Pelada">👍</button>
+            </div>
+            <div class="fab-item">
+                <span class="fab-label" style="background-color: var(--red-deny);">Fora</span>
+                <button class="fab-btn-small fab-naovou" onclick="acaoFABPresenca('fora')" title="Não Vou na Pelada">👎</button>
+            </div>
+        </div>
+        
+        <button id="fabMainBtn" class="fab-main" onclick="toggleFabMenu()">
+            <!-- Ícone Jogador (Aberto) -->
+            <svg id="fabIconPlayer" viewBox="0 0 24 24" fill="white" width="34" height="34">
+                <path d="M19.56,15.36c-0.55-0.55-1.44-0.55-1.99,0c-0.55,0.55-0.55,1.44,0,1.99l1.83,1.83c0.55,0.55,1.44,0.55,1.99,0 c0.55-0.55,0.55-1.44,0-1.99L19.56,15.36z M14,14v-2.28c0-1.07-0.78-1.98-1.84-2.12c-1.39-0.18-2.61,0.85-2.61,2.19V14H14z M17.2,8.6L14,5.4V3h-2v3.3l1.8,1.8L12.5,9.6L10.3,7.4L8.9,8.8l2.2,2.2l-2.4,2.4l-1.9-1.9l-1.4,1.4l2.8,2.8 c0.3,0.3,0.7,0.4,1.1,0.4h4.2l3.7-3.7C17.6,9.3,17.6,8.9,17.2,8.6z M13,2c-1.1,0-2,0.9-2,2s0.9,2,2,2s2-0.9,2-2S14.1,2,13,2z"/>
+            </svg>
+            <!-- Ícone Fechar "X" (Menu Aberto) -->
+            <svg id="fabIconClose" viewBox="0 0 24 24" fill="white" width="34" height="34" style="display:none;">
+                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+        </button>
     </div>
 
     <!-- MODAL ESCOLHA DE LOGIN -->
@@ -734,6 +801,75 @@
             if (!nomeCompleto) return "";
             let atleta = atletasFC.find(a => a.nome === nomeCompleto);
             return (atleta && atleta.apelido) ? atleta.apelido : nomeCompleto;
+        }
+
+        /* === LÓGICA DO MENU FLUTUANTE (SPEED DIAL) === */
+        function toggleFabMenu() {
+            const wrapper = document.getElementById('fabWrapper');
+            const iconPlayer = document.getElementById('fabIconPlayer');
+            const iconClose = document.getElementById('fabIconClose');
+            
+            wrapper.classList.toggle('open');
+            
+            if(wrapper.classList.contains('open')) {
+                iconPlayer.style.display = 'none';
+                iconClose.style.display = 'block';
+            } else {
+                iconPlayer.style.display = 'block';
+                iconClose.style.display = 'none';
+            }
+        }
+
+        function acaoFABPresenca(novoStatus) {
+            let meuId = localStorage.getItem('meuJogadorId');
+            if(!meuId) return;
+
+            let eu = atletasFC.find(a => a.id === meuId);
+            if(eu) {
+                let statusAtual = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
+                // Se clicar na mesma opção que já está marcada, desmarca voltando para Dúvida
+                if(statusAtual === novoStatus) novoStatus = 'duvida'; 
+            }
+            marcarPresenca(meuId, novoStatus);
+            
+            // Fecha o menu após escolher
+            if(document.getElementById('fabWrapper').classList.contains('open')) {
+                toggleFabMenu();
+            }
+        }
+        
+        function atualizarFABPresenca() {
+            const wrapper = document.getElementById('fabWrapper');
+            if(!wrapper) return;
+
+            let meuId = localStorage.getItem('meuJogadorId');
+            if(!meuId) { wrapper.style.display = 'none'; return; }
+
+            let eu = atletasFC.find(a => a.id === meuId);
+            if(!eu || eu.statusCadastro === 'pendente') { wrapper.style.display = 'none'; return; }
+
+            if(isListaBloqueadaPorHorario() || !configSistema.dataProximaPartida) {
+                wrapper.style.display = 'none'; return;
+            }
+
+            // Exibe o wrapper principal
+            wrapper.style.display = 'flex';
+            
+            // Lógica visual: Adiciona uma bordinha branca sutil na opção que o usuário já escolheu
+            let status = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
+            const btnVou = wrapper.querySelector('.fab-vou');
+            const btnNaoVou = wrapper.querySelector('.fab-naovou');
+            
+            if(status === 'dentro') {
+                btnVou.style.border = '3px solid #fff';
+                btnNaoVou.style.border = 'none';
+            } else if (status === 'fora') {
+                btnNaoVou.style.border = '3px solid #fff';
+                btnVou.style.border = 'none';
+            } else {
+                btnVou.style.border = 'none';
+                btnNaoVou.style.border = 'none';
+            }
         }
 
         /* === SISTEMA DE NOTIFICAÇÕES (WEB API + PWA) === */
@@ -1082,54 +1218,6 @@
             return `<div class="presenca-card">${avatarHTML}<div class="presenca-info"><div class="presenca-nome">${nomeDisplay}</div><div class="presenca-pos">${a.posicao || 'Jogador'} ${a.grupo ? `| <small style="color:var(--text-muted)">${a.grupo}</small>` : ''}</div>${labelTempo ? `<div class="presenca-tempo" style="color: ${status==='fora'? 'var(--red-deny)' : 'var(--cyan)'}">${labelTempo}</div>` : ''}</div><div class="presenca-acoes">${htmlAcoes}</div></div>`;
         }
 
-        /* === LÓGICA DOS BOTÕES FLUTUANTES DE PRESENÇA (FAB) === */
-        function atualizarFABPresenca() {
-            const container = document.getElementById('fabContainer');
-            if(!container) return;
-
-            let meuId = localStorage.getItem('meuJogadorId');
-            if(!meuId) { container.style.display = 'none'; return; }
-
-            let eu = atletasFC.find(a => a.id === meuId);
-            if(!eu || eu.statusCadastro === 'pendente') { container.style.display = 'none'; return; }
-
-            if(isListaBloqueadaPorHorario() || !configSistema.dataProximaPartida) {
-                container.style.display = 'none'; return;
-            }
-
-            // Exibe o painel de botões
-            container.style.display = 'flex';
-            let status = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
-            
-            const btnVou = container.querySelector('.fab-vou');
-            const btnNaoVou = container.querySelector('.fab-naovou');
-
-            // Aplica os visuais baseados na escolha atual
-            if(status === 'dentro') {
-                btnVou.classList.add('active'); btnVou.classList.remove('inactive');
-                btnNaoVou.classList.remove('active'); btnNaoVou.classList.add('inactive');
-            } else if (status === 'fora') {
-                btnNaoVou.classList.add('active'); btnNaoVou.classList.remove('inactive');
-                btnVou.classList.remove('active'); btnVou.classList.add('inactive');
-            } else {
-                btnVou.classList.remove('active', 'inactive');
-                btnNaoVou.classList.remove('active', 'inactive');
-            }
-        }
-
-        function acaoFABPresenca(novoStatus) {
-            let meuId = localStorage.getItem('meuJogadorId');
-            if(!meuId) return;
-
-            // Se ele clicar de novo no botão que já está ativo, volta pra dúvida (Desmarcação)
-            let eu = atletasFC.find(a => a.id === meuId);
-            if(eu) {
-                let statusAtual = eu.statusPresenca || (eu.presente ? 'dentro' : 'duvida');
-                if(statusAtual === novoStatus) novoStatus = 'duvida'; 
-            }
-            marcarPresenca(meuId, novoStatus);
-        }
-
         function atualizarListaSorteio() {
             if(!document.getElementById('listaDentroGoleiros')) return;
             let travadoPorHorario = isListaBloqueadaPorHorario(); let meuJogadorId = localStorage.getItem('meuJogadorId');
@@ -1166,7 +1254,7 @@
             
             document.getElementById('countDentroGoleiros').innerText = dg.length; document.getElementById('countDentroTitulares').innerText = dt.length; document.getElementById('countDentroReservas').innerText = dr.length; document.getElementById('countFora').innerText = f.length; document.getElementById('countDuvida').innerText = d.length;
 
-            atualizarFABPresenca(); // Atualiza os botões flutuantes 
+            atualizarFABPresenca(); // Atualiza os botões flutuantes expansíveis
         }
 
         function marcarPresenca(id, novoStatus) {
