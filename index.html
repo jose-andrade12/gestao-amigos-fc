@@ -742,7 +742,10 @@
         }
 
         function toggleAdmin(id, statusAtual) {
-            if(!isMaster) return;
+            if(authUserEmail !== "master@amigosfc.com") {
+                alert("🔒 Apenas o Administrador Principal pode promover ou rebaixar outros Masters.");
+                return;
+            }
             let acao = statusAtual ? 'REMOVER' : 'CONCEDER';
             if(confirm(`Deseja ${acao} acesso total de Administrador (Master) para este jogador?`)) {
                 db.collection("atletas").doc(id).update({ isAdmin: !statusAtual }).then(() => {
@@ -829,7 +832,6 @@
                     localStorage.setItem('meuJogadorId', atleta.id);
                     preencherFormularioPerfil(atleta);
 
-                    // CORREÇÃO: Verifica se é Master imediatamente ao fazer o login
                     if (atleta.isAdmin) {
                         isMaster = true; isJuiz = true; isAmigos = true;
                         document.body.classList.add('is-master', 'is-juiz', 'is-amigos');
@@ -931,19 +933,16 @@
                         localStorage.setItem('meuJogadorId', eu.id);
                         preencherFormularioPerfil(eu);
                         
-                        // CORREÇÃO: Valida e atualiza os privilégios do usuário em tempo real
                         if (eu.isAdmin || authUserEmail === "master@amigosfc.com" || authUserEmail === "amigos@amigosfc.com") {
                             isMaster = true; isJuiz = true; isAmigos = true;
                             document.body.classList.add('is-master', 'is-juiz', 'is-amigos');
                             document.getElementById('btnLogin').innerHTML = `<span class="menu-icon">🔓</span><span class="menu-text">Sair (Master)</span>`;
                         } else if (authUserEmail !== "juiz@amigosfc.com") {
-                            // Se ele perder o admin, o sistema remove os acessos dele na mesma hora
                             isMaster = false; isJuiz = false;
                             document.body.classList.remove('is-master', 'is-juiz');
                             document.getElementById('btnLogin').innerHTML = `<span class="menu-icon">🚪</span><span class="menu-text">Sair (Logado)</span>`;
                         }
 
-                        // Verifica se está pendente e mostra aviso
                         const msgBloqueio = document.getElementById('msgBloqueioCadastro');
                         if (eu.statusCadastro === 'pendente') {
                             msgBloqueio.style.display = 'block';
@@ -952,7 +951,7 @@
                             msgBloqueio.style.color = 'var(--text-main)';
                             msgBloqueio.innerHTML = '⏳ <b>Atenção:</b> Seu cadastro está em análise pelo Administrador. Peça para ele aprovar para liberar seu acesso!';
                         } else if (!isMaster && !isJuiz) {
-                            msgBloqueio.style.display = 'none'; // Some com o aviso se já foi aprovado
+                            msgBloqueio.style.display = 'none'; 
                         }
                     }
                 }
@@ -1127,7 +1126,6 @@
                 dados.titular = false;
                 dados.timestampCriacao = Date.now();
                 
-                // Controle de aprovação e admin
                 dados.isAdmin = false;
                 dados.statusCadastro = isMaster ? 'aprovado' : 'pendente'; 
 
@@ -1856,9 +1854,12 @@
                         ? `<button class="btn-sm" style="background:var(--green-timer); color:#000; padding:6px 10px;" onclick="aprovarJogador('${a.id}')">✅ Aprovar</button>` 
                         : `<span style="color:var(--text-muted); font-size:12px;">Ativo</span>`;
                     
-                    let btnAdmin = isAdmin 
-                        ? `<button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="toggleAdmin('${a.id}', true)">Remover Master</button>`
-                        : `<button class="btn-sm" style="background:var(--cyan); color:#000;" onclick="toggleAdmin('${a.id}', false)">Virar Master</button>`;
+                    let btnAdmin = "";
+                    if (authUserEmail === "master@amigosfc.com") {
+                        btnAdmin = isAdmin 
+                            ? `<button class="btn-sm" style="background:var(--red-deny); color:#fff;" onclick="toggleAdmin('${a.id}', true)">Remover Master</button>`
+                            : `<button class="btn-sm" style="background:var(--cyan); color:#000;" onclick="toggleAdmin('${a.id}', false)">Virar Master</button>`;
+                    }
 
                     return `<tr style="${isPendente ? 'background: rgba(247, 118, 142, 0.1);' : ''}">
                         <td>${a.nome} ${isAdmin ? '👑' : ''}</td>
