@@ -501,6 +501,17 @@
             <div id="bannerStatus" class="status-agendamento status-fechado">Carregando status...</div>
             <button class="btn-acao btn-wpp" style="margin-top: 0; margin-bottom: 20px;" onclick="compartilharListaPresenca()">📲 Enviar Lista (WhatsApp)</button>
 
+            <!-- NOVO PAINEL DE AVISOS WHATSAPP (Apenas Master) -->
+            <div class="req-master" style="background: #16161e; padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #25D366;">
+                <h4 style="margin-top:0; color: #25D366;">💬 Central de Avisos (WhatsApp)</h4>
+                <p style="font-size: 14px; margin-bottom: 15px; color: #a9b1d6;">Envie lembretes rápidos para o grupo com um clique.</p>
+                <div class="flex-row" style="gap:10px; flex-wrap: wrap;">
+                    <button class="btn-acao" style="background: #25D366; color: #fff; flex:1; margin-top:0;" onclick="wppAvisoNovoJogo()">📢 Abriu Lista</button>
+                    <button class="btn-acao" style="background: #e0af68; color: #000; flex:1; margin-top:0;" onclick="wppCobrarDuvidas()">❓ Cobrar Dúvidas</button>
+                    <button class="btn-acao" style="background: #f7768e; color: #fff; flex:1; margin-top:0;" onclick="wppAvisoFechamento()">⏳ Vai Fechar</button>
+                </div>
+            </div>
+
             <div style="background: var(--bg-color); border-radius: 8px;">
                 <div class="header-lista"><h4>Dentro - Goleiros</h4><span id="countDentroGoleiros">0</span></div>
                 <div id="listaDentroGoleiros"></div>
@@ -1169,7 +1180,7 @@
         function mudarDataGlobal(novaData) { filtroDataGlobal = novaData; document.getElementById('dataJogo').value = novaData; document.getElementById('dataPremio').value = novaData; document.getElementById('dataJuiz').value = novaData; refreshTelas(); }
         function getTimestampFormatado() { const now = new Date(); return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')} às ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`; }
 
-        /* === SISTEMA DE PRESENÇA === */
+        /* === SISTEMA DE PRESENÇA E AVISOS WPP === */
 
         function agendarPartida() {
             if(!isMaster) return alert("Ação bloqueada.");
@@ -1181,6 +1192,31 @@
                 db.collection("sistema").doc("config").set({ dataProximaPartida: dataEscolhida, presencaLiberada: true }, {merge: true});
                 mudarDataGlobal(dataEscolhida); alert("Partida Agendada! A lista está aberta e todos estão na Dúvida.");
             }
+        }
+        
+        function getWppDataFormatada() { return configSistema.dataProximaPartida ? configSistema.dataProximaPartida.split('-').reverse().join('/') : "Próximo Jogo"; }
+
+        function wppAvisoNovoJogo() {
+            let d = getWppDataFormatada();
+            let txt = `🚨 *FALA GALERA! PELADA AGENDADA!* 🚨\n\n📅 Data: ${d}\n\nA lista já está aberta no aplicativo! Corram lá para confirmar presença e garantir a vaga.\n\n📱 Acesse o app e marque "Vou" ou "Não Vou".`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
+        }
+
+        function wppCobrarDuvidas() {
+            let d = getWppDataFormatada();
+            let duvidas = atletasFC.filter(a => (a.statusPresenca === 'duvida' || !a.statusPresenca) && !a.nome.includes("Contra (a favor do")).map(a => obterNomeExibicao(a.nome));
+            if (duvidas.length === 0) return alert("Parabéns! Não há jogadores na dúvida. Todos já responderam.");
+            
+            let txt = `❓ *CHAMADA DOS INDECISOS* ❓\n📅 Jogo: ${d}\n\nAinda faltam vocês confirmarem no App:\n\n`;
+            duvidas.forEach(nome => txt += `- ${nome}\n`);
+            txt += `\nVamos agilizar a organização, turma! Confirmem "Vou" ou "Não Vou" o quanto antes. ⚽💨`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
+        }
+
+        function wppAvisoFechamento() {
+            let d = getWppDataFormatada();
+            let txt = `⏳ *ÚLTIMA CHAMADA! A LISTA VAI FECHAR!* ⏳\n\n📅 Jogo: ${d}\n\nO prazo para confirmar presença está acabando!\nQuem não confirmar no app vai ficar de fora do sorteio e corre o risco de ficar no banco.\n\nBora confirmar lá! 🏃‍♂️💨`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
         }
 
         function isListaBloqueadaPorHorario() {
