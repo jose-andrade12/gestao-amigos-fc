@@ -516,7 +516,7 @@
                 <div class="header-lista"><h4>Dentro - Goleiros</h4><span id="countDentroGoleiros">0</span></div>
                 <div id="listaDentroGoleiros"></div>
                 
-                <div class="header-lista" style="margin-top: 30px;"><h4>⭐ Titulares</h4><span id="countDentroTitulares">0</span></div>
+                <div class="header-lista" style="margin-top: 30px;"><h4>⭐ Ordem de Chegada</h4><span id="countDentroTitulares">0</span></div>
                 <div id="listaDentroTitulares"></div>
 
                 <div class="header-lista" style="margin-top: 30px;"><h4>🔄 Confirmados</h4><span id="countDentroReservas">0</span></div>
@@ -1328,7 +1328,7 @@
             let d = configSistema.dataProximaPartida ? configSistema.dataProximaPartida.split('-').reverse().join('/') : "Próximo Jogo";
             let txt = `⚽ *LISTA DE PRESENÇA - AMIGOS FC* ⚽\n📅 Data: ${d}\n\n`;
             txt += `🧤 *GOLEIROS (${dg.length}):*\n`; if(dg.length === 0) txt += `- Nenhum\n`; else dg.forEach(n => txt += `${n}\n`);
-            txt += `\n⭐ *ORDEM DE CHEGADA (${dt.length}):*\n`; if(dt.length === 0) txt += `- Nenhum\n`; else dt.forEach(n => txt += `${n}\n`);
+            txt += `\n⭐ *TITULARES (${dt.length}):*\n`; if(dt.length === 0) txt += `- Nenhum\n`; else dt.forEach(n => txt += `${n}\n`);
             txt += `\n🔄 *CONFIRMADOS (${dr.length}):*\n`; if(dr.length === 0) txt += `- Nenhum\n`; else dr.forEach(n => txt += `${n}\n`);
             txt += `\n❌ *FORA (${fora.length}):*\n`; if(fora.length === 0) txt += `- Ninguém\n`; else fora.forEach(n => txt += `- ${n}\n`);
             txt += `\n❓ *DÚVIDA (${duvida.length}):*\n`; if(duvida.length === 0) txt += `- Ninguém\n`; else duvida.forEach(n => txt += `- ${n}\n`);
