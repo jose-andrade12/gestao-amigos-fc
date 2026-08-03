@@ -1198,7 +1198,7 @@
 
         function wppAvisoNovoJogo() {
             let d = getWppDataFormatada();
-            let txt = `🚨 *FALA GALERA! PELADA AGENDADA!* 🚨\n\n📅 Data: ${d}\n\nA lista já está aberta no aplicativo! Corram lá para confirmar presença e garantir a vaga.\n\n📱 Acesse o app e marque "Vou" ou "Não Vou".`;
+            let txt = `🚨 *FALA RAPAZIADA! PELADA AGENDADA!* 🚨\n\n📅 Data: ${d}\n\nA lista já está aberta no aplicativo! Corram lá para confirmar presença e garantir a sua vaga.\n\n📱 Acesse o Aplicativo e marque "Vou" ou "Não Vou".`;
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
         }
 
@@ -1209,13 +1209,13 @@
             
             let txt = `❓ *CHAMADA DOS INDECISOS* ❓\n📅 Jogo: ${d}\n\nAinda faltam vocês confirmarem no App:\n\n`;
             duvidas.forEach(nome => txt += `- ${nome}\n`);
-            txt += `\nVamos agilizar a organização, turma! Confirmem "Vou" ou "Não Vou" o quanto antes. ⚽💨`;
+            txt += `\nVamos agilizar a organização, Rapaziada! Confirmem "Vou" ou "Não Vou" o quanto antes. ⚽💨`;
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
         }
 
         function wppAvisoFechamento() {
             let d = getWppDataFormatada();
-            let txt = `⏳ *ÚLTIMA CHAMADA! A LISTA VAI FECHAR!* ⏳\n\n📅 Jogo: ${d}\n\nO prazo para confirmar presença está acabando!\nQuem não confirmar no app vai ficar de fora do sorteio e corre o risco de ficar no banco.\n\nBora confirmar lá! 🏃‍♂️💨`;
+            let txt = `⏳ *ÚLTIMA CHAMADA! A LISTA VAI FECHAR!* ⏳\n\n📅 Jogo: ${d}\n\nO prazo para confirmar presença é até as 20:00 de sábado está acabando!\nQuem não confirmar no app vai ficar ficar no banco de reserva.\n\nBora confirmar lá! 🏃‍♂️💨`;
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
         }
 
