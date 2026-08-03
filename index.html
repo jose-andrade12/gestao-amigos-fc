@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer" />
+    
+    <!-- Evitar Cache do Navegador (Nova Funcionalidade) -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    
     <title>Gestão Amigos FC - Pro Edition</title>
     
     <!-- Configurações do App (PWA) -->
@@ -235,7 +241,7 @@
             width: 70px;
             height: 70px;
             border-radius: 50%;
-            background-color: #4b8bc6; /* Azul do aplicativo referência */
+            background-color: #4b8bc6;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -470,7 +476,7 @@
                 <h3 style="margin-top: 40px;">Elenco Geral Cadastrado (A-Z)</h3>
                 <div class="table-responsive">
                     <table>
-                        <thead><tr><th>Nome</th><th>Posição</th><th>Status</th><th class="req-master-cell">Ações Admin</th></tr></thead>
+                        <thead><tr><th>Nome</th><th>Apelido</th><th>Posição</th><th>Status</th><th class="req-master-cell">Ações Admin</th></tr></thead>
                         <tbody id="listaAtletas"></tbody>
                     </table>
                 </div>
@@ -564,12 +570,10 @@
             <div id="historicoEscalacaoContainer" style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 25px;">
                 <div style="flex: 1; min-width: 140px; background: #16161e; padding: 15px; border-radius: 8px; border-left: 4px solid #ffffff;">
                     <h4 style="margin-top:0; color: #ffffff; font-size: 16px;">⚪ Real Madrid</h4>
-                    <!-- DIV SUBSTITUIDA AQUI PARA O TITULAR/RESERVA -->
                     <div id="historicoEscalacaoReal" style="color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></div>
                 </div>
                 <div style="flex: 1; min-width: 140px; background: #16161e; padding: 15px; border-radius: 8px; border-left: 4px solid #f7768e;">
                     <h4 style="margin-top:0; color: #f7768e; font-size: 16px;">🔴 Milan</h4>
-                    <!-- DIV SUBSTITUIDA AQUI PARA O TITULAR/RESERVA -->
                     <div id="historicoEscalacaoMilan" style="color: #a9b1d6; line-height: 1.6; margin-bottom: 0; font-size: 14px;"></div>
                 </div>
             </div>
@@ -764,12 +768,21 @@
     </div>
 
     <script>
+        // Limpeza de cache inteligente na abertura do app
+        if ('caches' in window) {
+            caches.keys().then((names) => {
+                names.forEach((name) => {
+                    caches.delete(name);
+                });
+            });
+        }
+
         // ==========================================
         // ATENÇÃO: COLOQUE SEU E-MAIL DO GOOGLE AQUI
         // ==========================================
         // Este e-mail terá acesso SUPREMO ao aplicativo: 
         // aprovar novatos e promover/rebaixar outros administradores.
-        const EMAIL_MASTER_PRINCIPAL = "rss.andrade@gmail.com";
+        const EMAIL_MASTER_PRINCIPAL = "seu.email.do.google@gmail.com";
         // ==========================================
 
         const firebaseConfig = {
@@ -1295,11 +1308,30 @@
         function executarSorteio() {
             if(!isMaster) return alert("Faça login com a senha Master para escalar.");
             titularesPartida = { real: [], milan: [] };
+            
+            // NOVIDADE: Mapear quem é titular de verdade no banco de dados
+            let mapaTitulares = {};
+            atletasFC.forEach(a => { if(a.titular) mapaTitulares[a.nome] = true; });
+
             let presentes = atletasFC.filter(a => a.presente === true && !a.nome.includes("Contra (a favor do")).map(a => a.nome);
             if(presentes.length < 2) return alert("Ao menos 2 jogadores confirmados para o sorteio!");
             let disponiveis = presentes.filter(j => !sorteioEquipasAtuais.real.includes(j) && !sorteioEquipasAtuais.milan.includes(j));
             for (let i = disponiveis.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [disponiveis[i], disponiveis[j]] = [disponiveis[j], disponiveis[i]]; }
-            disponiveis.forEach((jogador) => { if (sorteioEquipasAtuais.real.length <= sorteioEquipasAtuais.milan.length) { sorteioEquipasAtuais.real.push(jogador); } else { sorteioEquipasAtuais.milan.push(jogador); } });
+            
+            disponiveis.forEach((jogador) => { 
+                if (sorteioEquipasAtuais.real.length <= sorteioEquipasAtuais.milan.length) { 
+                    sorteioEquipasAtuais.real.push(jogador); 
+                    if(mapaTitulares[jogador]) titularesPartida.real.push(jogador); // Associa ao Real
+                } else { 
+                    sorteioEquipasAtuais.milan.push(jogador); 
+                    if(mapaTitulares[jogador]) titularesPartida.milan.push(jogador); // Associa ao Milan
+                } 
+            });
+            
+            // Garantir que jogadores já fixados nas equipes que sejam titulares sejam adicionados
+            sorteioEquipasAtuais.real.forEach(j => { if(mapaTitulares[j] && !titularesPartida.real.includes(j)) titularesPartida.real.push(j); });
+            sorteioEquipasAtuais.milan.forEach(j => { if(mapaTitulares[j] && !titularesPartida.milan.includes(j)) titularesPartida.milan.push(j); });
+
             renderListasSorteio(); if(modoManualAtivo) atualizarPainelManual(); alert("Atletas sem time sorteados com sucesso!");
         }
 
@@ -1341,7 +1373,29 @@
             document.getElementById('listaDisponiveisManual').innerHTML = disponiveis.length === 0 ? `<span style="color:#a9b1d6;">Todos escalados.</span>` : disponiveis.map(j => `<div style="background:#292e42; padding:8px; border-radius:5px; display:flex; align-items:center; gap:10px;"><span style="font-size:14px;">${obterNomeExibicao(j)}</span><button onclick="alocarManual('${j}', 'real')" style="background:#fff; color:#000; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">⚪ Real</button><button onclick="alocarManual('${j}', 'milan')" style="background:#f7768e; color:#fff; border:none; border-radius:3px; padding:5px; cursor:pointer; font-size:12px;">🔴 Milan</button></div>`).join('');
         }
         
-        function alocarManual(jogador, time) { if(!isMaster) return; sorteioEquipasAtuais.real = sorteioEquipasAtuais.real.filter(j => j !== jogador); sorteioEquipasAtuais.milan = sorteioEquipasAtuais.milan.filter(j => j !== jogador); if(time === 'real') sorteioEquipasAtuais.real.push(jogador); if(time === 'milan') sorteioEquipasAtuais.milan.push(jogador); atualizarPainelManual(); renderListasSorteio(); }
+        function alocarManual(jogador, time) { 
+            if(!isMaster) return; 
+            
+            // NOVIDADE: Quando alocar manualmente, lembrar se ele era titular no banco
+            let a = atletasFC.find(x => x.nome === jogador);
+            let isTitularDB = a ? a.titular : false;
+
+            sorteioEquipasAtuais.real = sorteioEquipasAtuais.real.filter(j => j !== jogador); 
+            sorteioEquipasAtuais.milan = sorteioEquipasAtuais.milan.filter(j => j !== jogador); 
+            titularesPartida.real = titularesPartida.real.filter(j => j !== jogador);
+            titularesPartida.milan = titularesPartida.milan.filter(j => j !== jogador);
+            
+            if(time === 'real') {
+                sorteioEquipasAtuais.real.push(jogador);
+                if(isTitularDB) titularesPartida.real.push(jogador);
+            } 
+            if(time === 'milan') {
+                sorteioEquipasAtuais.milan.push(jogador);
+                if(isTitularDB) titularesPartida.milan.push(jogador);
+            } 
+            
+            atualizarPainelManual(); renderListasSorteio(); 
+        }
         
         function removerDoTimeManual(jogador) { if(!isMaster) return; sorteioEquipasAtuais.real = sorteioEquipasAtuais.real.filter(j => j !== jogador); sorteioEquipasAtuais.milan = sorteioEquipasAtuais.milan.filter(j => j !== jogador); titularesPartida.real = titularesPartida.real.filter(j => j !== jogador); titularesPartida.milan = titularesPartida.milan.filter(j => j !== jogador); atualizarPainelManual(); renderListasSorteio(); }
 
@@ -1450,13 +1504,28 @@
             if(!document.getElementById('tabelaArtilharia')) return;
             let stats = {}; let scoutsFiltradosParaDash = getScoutsFiltrados();
             
-            atletasFC.forEach(a => { stats[a.nome] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 }; });
-            scoutsFiltradosParaDash.forEach(s => {
-                if(!stats[s.jogador]) stats[s.jogador] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 };
-                if (s.acao === 'Gol') stats[s.jogador].gols++; if (s.acao === 'Assistência') stats[s.jogador].assists++; if (s.acao === 'Amarelo') stats[s.jogador].amarelos++; if (s.acao === 'Vermelho') stats[s.jogador].vermelhos++;
+            // NOVIDADE: Agrupar usando sempre o APELIDO (Nome de Exibição)
+            atletasFC.forEach(a => { 
+                let apelido = obterNomeExibicao(a.nome);
+                if(!stats[apelido]) stats[apelido] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 }; 
             });
-            let arrStats = Object.keys(stats).map(nome => ({ nome: nome, ...stats[nome], total: stats[nome].gols + stats[nome].assists })).filter(s => s.total > 0 || s.amarelos > 0 || s.vermelhos > 0).sort((a, b) => b.gols - a.gols || b.assists - a.assists);
-            document.getElementById('tabelaArtilharia').innerHTML = arrStats.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:#7aa2f7;">Nenhuma estatística no período.</td></tr>' : arrStats.map(s => `<tr><td>${obterNomeExibicao(s.nome)}</td><td>${s.gols}</td><td>${s.assists}</td><td>${s.amarelos}</td><td>${s.vermelhos}</td></tr>`).join('');
+            
+            scoutsFiltradosParaDash.forEach(s => {
+                let apelido = obterNomeExibicao(s.jogador);
+                if(!stats[apelido]) stats[apelido] = { gols: 0, assists: 0, amarelos: 0, vermelhos: 0 };
+                if (s.acao === 'Gol') stats[apelido].gols++; 
+                if (s.acao === 'Assistência') stats[apelido].assists++; 
+                if (s.acao === 'Amarelo') stats[apelido].amarelos++; 
+                if (s.acao === 'Vermelho') stats[apelido].vermelhos++;
+            });
+            
+            let arrStats = Object.keys(stats).map(apelido => ({ 
+                nome: apelido, 
+                ...stats[apelido], 
+                total: stats[apelido].gols + stats[apelido].assists 
+            })).filter(s => s.total > 0 || s.amarelos > 0 || s.vermelhos > 0).sort((a, b) => b.gols - a.gols || b.assists - a.assists);
+            
+            document.getElementById('tabelaArtilharia').innerHTML = arrStats.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:#7aa2f7;">Nenhuma estatística no período.</td></tr>' : arrStats.map(s => `<tr><td>${s.nome}</td><td>${s.gols}</td><td>${s.assists}</td><td>${s.amarelos}</td><td>${s.vermelhos}</td></tr>`).join('');
             
             if(document.getElementById('tabelaDesempenhoTimes')) {
                 let dataInicio = document.getElementById('dashDataInicio') ? document.getElementById('dashDataInicio').value : ''; let dataFim = document.getElementById('dashDataFim') ? document.getElementById('dashDataFim').value : '';
@@ -1520,10 +1589,16 @@
 
             const formatarEventosDashboard = (timeScouts) => {
                 let txtTime = ""; let statsGols = {}, statsAssists = {}, statsAmarelos = {}, statsVermelhos = {};
-                timeScouts.forEach(s => { if(s.acao === 'Gol') statsGols[s.jogador] = (statsGols[s.jogador] || 0) + 1; if(s.acao === 'Assistência') statsAssists[s.jogador] = (statsAssists[s.jogador] || 0) + 1; if(s.acao === 'Amarelo') statsAmarelos[s.jogador] = (statsAmarelos[s.jogador] || 0) + 1; if(s.acao === 'Vermelho') statsVermelhos[s.jogador] = (statsVermelhos[s.jogador] || 0) + 1; });
+                timeScouts.forEach(s => { 
+                    let apelido = obterNomeExibicao(s.jogador);
+                    if(s.acao === 'Gol') statsGols[apelido] = (statsGols[apelido] || 0) + 1; 
+                    if(s.acao === 'Assistência') statsAssists[apelido] = (statsAssists[apelido] || 0) + 1; 
+                    if(s.acao === 'Amarelo') statsAmarelos[apelido] = (statsAmarelos[apelido] || 0) + 1; 
+                    if(s.acao === 'Vermelho') statsVermelhos[apelido] = (statsVermelhos[apelido] || 0) + 1; 
+                });
                 const montarLinha = (obj, icone, label) => {
                     let arr = Object.keys(obj).map(k => ({nome: k, val: obj[k]})).sort((a,b) => b.val - a.val); if(arr.length === 0) return "";
-                    let formatado = arr.map(i => { let nomeExib = obterNomeExibicao(i.nome); return i.val > 1 ? `${nomeExib} (${i.val})` : nomeExib; }).join(', '); return `  ${icone} *${label}:* ${formatado}\n`;
+                    let formatado = arr.map(i => { return i.val > 1 ? `${i.nome} (${i.val})` : i.nome; }).join(', '); return `  ${icone} *${label}:* ${formatado}\n`;
                 };
                 txtTime += montarLinha(statsGols, '⚽', 'Gols'); txtTime += montarLinha(statsAssists, '👟', 'Assistências'); txtTime += montarLinha(statsAmarelos, '🟨', 'Amarelos'); txtTime += montarLinha(statsVermelhos, '🟥', 'Vermelhos');
                 return txtTime || "  Nenhum evento registrado.\n";
@@ -1560,6 +1635,7 @@
 
                     return `<tr style="${isPendente ? 'background: rgba(247, 118, 142, 0.1);' : ''}">
                         <td>${a.nome} ${isAdmin ? '👑' : ''}</td>
+                        <td>${a.apelido || '-'}</td>
                         <td>${a.posicao}</td>
                         <td>${btnStatus}</td>
                         <td class="req-master-cell flex-row" style="gap:5px;">
