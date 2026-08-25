@@ -496,9 +496,33 @@
                         <button class="btn-acao" style="margin-top: 0; background: var(--cyan);" onclick="agendarPartida()">🚀 Agendar & Liberar Lista</button>
                     </div>
                 </div>
+
+                <!-- NOVA SESSÃO: DEFINIÇÃO DE JUÍZES -->
+                <div style="border-top: 1px dashed #414868; padding-top: 15px; margin-top: 15px;">
+                    <h5 style="margin-top:0; color: var(--cyan); font-size: 14px; margin-bottom: 10px;">⚖️ Escala de Arbitragem</h5>
+                    <div class="flex-row" style="align-items: flex-end;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>1º Tempo:</label>
+                            <select id="juiz1" class="select-juizes"></select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>2º Tempo:</label>
+                            <select id="juiz2" class="select-juizes"></select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0; flex: 0.5;">
+                            <button class="btn-acao btn-sm" style="margin:0; width:100%; height:40px; background:#414868; color:#fff;" onclick="salvarJuizes()">Salvar</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div id="bannerStatus" class="status-agendamento status-fechado">Carregando status...</div>
+            
+            <!-- BANNER PÚBLICO COM A ESCALA DE ÁRBITROS -->
+            <div id="bannerJuizes" class="status-agendamento" style="background: rgba(13, 185, 215, 0.1); color: var(--cyan); border: 1px solid var(--cyan); margin-top: -10px; display: none; font-size: 14px;">
+                ⚖️ <b>Árbitros:</b> 1ºT: <span id="displayJuiz1">A definir</span> | 2ºT: <span id="displayJuiz2">A definir</span>
+            </div>
+
             <button class="btn-acao btn-wpp" style="margin-top: 0; margin-bottom: 20px;" onclick="compartilharListaPresenca()">📲 Enviar Lista (WhatsApp)</button>
 
             <!-- NOVO PAINEL DE AVISOS WHATSAPP (Apenas Master) -->
@@ -934,6 +958,16 @@
             }
         }
 
+        /* === NOVO: SALVAR JUÍZES NO BANCO === */
+        function salvarJuizes() {
+            if(!isMaster) return alert("Apenas Administradores podem definir a arbitragem.");
+            let j1 = document.getElementById('juiz1').value;
+            let j2 = document.getElementById('juiz2').value;
+            db.collection("sistema").doc("config").set({ juiz1: j1, juiz2: j2 }, {merge: true}).then(() => {
+                alert("Escala de juízes definida com sucesso!");
+            });
+        }
+
         /* === SISTEMA DE LOGIN E AUTENTICAÇÃO === */
         auth.onAuthStateChanged((user) => {
             if (user) {
@@ -1034,6 +1068,15 @@
                         mudarDataGlobal(configSistema.dataProximaPartida);
                         document.getElementById('dataAgendamento').value = configSistema.dataProximaPartida;
                     }
+                    
+                    // Atualiza campos de juízes para o Admin
+                    if(document.getElementById('juiz1') && configSistema.juiz1 !== undefined) {
+                        document.getElementById('juiz1').value = configSistema.juiz1;
+                    }
+                    if(document.getElementById('juiz2') && configSistema.juiz2 !== undefined) {
+                        document.getElementById('juiz2').value = configSistema.juiz2;
+                    }
+
                     atualizarListaSorteio();
                 }
             });
@@ -1268,10 +1311,31 @@
         function atualizarListaSorteio() {
             if(!document.getElementById('listaDentroGoleiros')) return;
             let travadoPorHorario = isListaBloqueadaPorHorario(); let meuJogadorId = localStorage.getItem('meuJogadorId');
+            
             const banner = document.getElementById('bannerStatus');
-            if (!configSistema.dataProximaPartida) { banner.className = "status-agendamento status-fechado"; banner.innerHTML = "🚫 Nenhuma partida agendada."; }
-            else if (travadoPorHorario) { banner.className = "status-agendamento status-fechado"; banner.innerHTML = `🔒 Lista Fechada (${configSistema.dataProximaPartida.split('-').reverse().join('/')})`; }
-            else { banner.className = "status-agendamento status-aberto"; banner.innerHTML = `🟢 Lista Aberta para ${configSistema.dataProximaPartida.split('-').reverse().join('/')}`; }
+            const bannerJuizes = document.getElementById('bannerJuizes'); // Atualiza a visualização dos juízes
+            
+            if (!configSistema.dataProximaPartida) { 
+                banner.className = "status-agendamento status-fechado"; 
+                banner.innerHTML = "🚫 Nenhuma partida agendada."; 
+                if(bannerJuizes) bannerJuizes.style.display = 'none';
+            }
+            else if (travadoPorHorario) { 
+                banner.className = "status-agendamento status-fechado"; 
+                banner.innerHTML = `🔒 Lista Fechada (${configSistema.dataProximaPartida.split('-').reverse().join('/')})`; 
+                if(bannerJuizes) bannerJuizes.style.display = 'block';
+            }
+            else { 
+                banner.className = "status-agendamento status-aberto"; 
+                banner.innerHTML = `🟢 Lista Aberta para ${configSistema.dataProximaPartida.split('-').reverse().join('/')}`; 
+                if(bannerJuizes) bannerJuizes.style.display = 'block';
+            }
+
+            // Popula os nomes dos juízes no banner público
+            if(bannerJuizes) {
+                document.getElementById('displayJuiz1').innerText = configSistema.juiz1 ? obterNomeExibicao(configSistema.juiz1) : "A definir";
+                document.getElementById('displayJuiz2').innerText = configSistema.juiz2 ? obterNomeExibicao(configSistema.juiz2) : "A definir";
+            }
 
             let dg = [], dt = [], dr = [], f = [], d = [];
             
@@ -1375,6 +1439,12 @@
             if(sorteioEquipasAtuais.real.length === 0 && sorteioEquipasAtuais.milan.length === 0) return alert("Realize o sorteio primeiro!");
             let d = configSistema.dataProximaPartida ? configSistema.dataProximaPartida.split('-').reverse().join('/') : "Data não definida";
             let txt = `⚽ *ESCALAÇÃO DEFINIDA - AMIGOS FC* ⚽\n📅 Data: ${d}\n\n`;
+            
+            // INCLUSÃO DA ARBITRAGEM NO WHATSAPP
+            let j1 = configSistema.juiz1 ? obterNomeExibicao(configSistema.juiz1) : "A definir";
+            let j2 = configSistema.juiz2 ? obterNomeExibicao(configSistema.juiz2) : "A definir";
+            txt += `⚖️ *ARBITRAGEM*\n  1º Tempo: ${j1}\n  2º Tempo: ${j2}\n\n`;
+
             const formatarTimeWpp = (jogadores, timeId) => {
                 let titulares = jogadores.filter(j => titularesPartida[timeId].includes(j)); let reservas = jogadores.filter(j => !titularesPartida[timeId].includes(j)); let texto = '';
                 if(titulares.length > 0) { texto += `  ⭐ *Titulares:*\n`; titulares.forEach(j => texto += `  - ${obterNomeExibicao(j)}\n`); }
@@ -1684,6 +1754,14 @@
             }
 
             document.querySelectorAll('.select-jogadores').forEach(sel => { const val = sel.value; sel.innerHTML = atletasFC.map(a => `<option value="${a.nome}">${obterNomeExibicao(a.nome)}</option>`).join(''); if(val) sel.value = val; });
+            
+            // NOVO: Renderiza a lista de juízes de forma segura sem perder o valor selecionado
+            document.querySelectorAll('.select-juizes').forEach(sel => { 
+                let valBanco = configSistema[sel.id] || "";
+                sel.innerHTML = '<option value="">A definir...</option>' + atletasFC.map(a => `<option value="${a.nome}">${obterNomeExibicao(a.nome)}</option>`).join(''); 
+                sel.value = valBanco; 
+            });
+
             const datasUnicas = [...new Set(scoutsFC.map(s => s.data))].sort((a,b) => b.localeCompare(a));
             const selectPartida = document.getElementById('selectPartidaAnterior');
             if(selectPartida){ selectPartida.innerHTML = `<option value="">Selecione...</option>` + datasUnicas.map(d => `<option value="${d}">${d.split('-').reverse().join('/')}</option>`).join(''); if(datasUnicas.includes(filtroDataGlobal)) selectPartida.value = filtroDataGlobal; }
